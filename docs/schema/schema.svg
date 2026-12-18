@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="792" viewBox="0 0 880 792">
+<style>
+text{font-family:Helvetica,Arial,sans-serif}
+.title{font-size:20px;font-weight:700;fill:#1f2a3c}
+.sub{font-size:12px;fill:#6b7889}
+.head{font-size:14px;font-weight:700;fill:#ffffff}
+.field{font-size:12px;fill:#1f2a3c}
+.type{font-size:11px;fill:#6b7889}
+.tag{font-size:9px;font-weight:700;fill:#ffffff}
+.pill.pk{fill:#e0a20e}
+.pill.fk{fill:#2c64ad}
+.card{font-size:12px;font-weight:700;fill:#3d7fd0}
+.legend{font-size:11px;fill:#6b7889}
+</style>
+<rect width="880" height="792" fill="#f3f5f9"/>
+<text x="40" y="32" class="title">BioDrug Timesheets · database schema</text>
+<text x="40" y="50" class="sub">Tables from app/models.py · 1 = one, N = many · PK primary key, FK foreign key</text>
+<path d="M420,101.0 H440 V123.0 H480" fill="none" stroke="#6b7889" stroke-width="1.6"/>
+<text x="426" y="97.0" class="card">1</text>
+<text x="464" y="119.0" class="card">N</text>
+<path d="M420,145.0 H420 V343.0 H480" fill="none" stroke="#6b7889" stroke-width="1.6"/>
+<text x="426" y="141.0" class="card">1</text>
+<text x="464" y="339.0" class="card">N</text>
+<path d="M420,211.0 H452 V463.0 H480" fill="none" stroke="#6b7889" stroke-width="1.6"/>
+<text x="426" y="207.0" class="card">1</text>
+<text x="464" y="459.0" class="card">N</text>
+<path d="M420,233.0 H430 V617.0 H480" fill="none" stroke="#6b7889" stroke-width="1.6"/>
+<text x="426" y="229.0" class="card">1</text>
+<text x="464" y="613.0" class="card">N</text>
+<path d="M230.0,274 V350" fill="none" stroke="#6b7889" stroke-width="1.6"/>
+<text x="236.0" y="290" class="card">1</text>
+<text x="236.0" y="344" class="card">N</text>
+<rect x="40" y="60" width="380" height="214" rx="8" fill="#ffffff" stroke="#3d7fd0" stroke-width="1.5"/>
+<rect x="40" y="60" width="380" height="30" rx="8" fill="#3d7fd0"/>
+<rect x="40" y="82" width="380" height="8" fill="#3d7fd0"/>
+<text x="52" y="80" class="head">users</text>
+<rect x="50" y="94" width="26" height="14" rx="4" class="pill pk"/>
+<text x="63" y="104.5" class="tag" text-anchor="middle">PK</text>
+<text x="84" y="105" class="field" font-weight="bold">id</text>
+<text x="408" y="105" class="type" text-anchor="end">INT</text>
+<rect x="41" y="112" width="378" height="22" fill="#f6f8fb"/>
+<text x="84" y="127" class="field" font-weight="normal">email</text>
+<text x="408" y="127" class="type" text-anchor="end">VARCHAR(255) UNIQUE</text>
+<text x="84" y="149" class="field" font-weight="normal">full_name</text>
+<text x="408" y="149" class="type" text-anchor="end">VARCHAR(120)</text>
+<rect x="41" y="156" width="378" height="22" fill="#f6f8fb"/>
+<text x="84" y="171" class="field" font-weight="normal">password_hash</text>
+<text x="408" y="171" class="type" text-anchor="end">VARCHAR(255)</text>
+<text x="84" y="193" class="field" font-weight="normal">role</text>
+<text x="408" y="193" class="type" text-anchor="end">ENUM (2 values)</text>
+<rect x="41" y="200" width="378" height="22" fill="#f6f8fb"/>
+<text x="84" y="215" class="field" font-weight="normal">is_active</text>
+<text x="408" y="215" class="type" text-anchor="end">BOOLEAN</text>
+<text x="84" y="237" class="field" font-weight="normal">vacation_days_per_year</text>
+<text x="408" y="237" class="type" text-anchor="end">INT</text>
+<rect x="41" y="244" width="378" height="22" fill="#f6f8fb"/>
+<text x="84" y="259" class="field" font-weight="normal">created_at</text>
+<text x="408" y="259" class="type" text-anchor="end">DATETIME</text>
+<rect x="40" y="350" width="380" height="170" rx="8" fill="#ffffff" stroke="#3d7fd0" stroke-width="1.5"/>
+<rect x="40" y="350" width="380" height="30" rx="8" fill="#3d7fd0"/>
+<rect x="40" y="372" width="380" height="8" fill="#3d7fd0"/>
+<text x="52" y="370" class="head">notifications</text>
+<rect x="50" y="384" width="26" height="14" rx="4" class="pill pk"/>
+<text x="63" y="394.5" class="tag" text-anchor="middle">PK</text>
+<text x="84" y="395" class="field" font-weight="bold">id</text>
+<text x="408" y="395" class="type" text-anchor="end">INT</text>
+<rect x="41" y="402" width="378" height="22" fill="#f6f8fb"/>
+<rect x="50" y="406" width="26" height="14" rx="4" class="pill fk"/>
+<text x="63" y="416.5" class="tag" text-anchor="middle">FK</text>
+<text x="84" y="417" class="field" font-weight="normal">user_id</text>
+<text x="408" y="417" class="type" text-anchor="end">INT FK → users.id</text>
+<text x="84" y="439" class="field" font-weight="normal">message</text>
+<text x="408" y="439" class="type" text-anchor="end">VARCHAR(500)</text>
+<rect x="41" y="446" width="378" height="22" fill="#f6f8fb"/>
+<text x="84" y="461" class="field" font-weight="normal">link</text>
+<text x="408" y="461" class="type" text-anchor="end">VARCHAR(255) NULL</text>
+<text x="84" y="483" class="field" font-weight="normal">is_read</text>
+<text x="408" y="483" class="type" text-anchor="end">BOOLEAN</text>
+<rect x="41" y="490" width="378" height="22" fill="#f6f8fb"/>
+<text x="84" y="505" class="field" font-weight="normal">created_at</text>
+<text x="408" y="505" class="type" text-anchor="end">DATETIME</text>
+<rect x="480" y="60" width="380" height="302" rx="8" fill="#ffffff" stroke="#3d7fd0" stroke-width="1.5"/>
+<rect x="480" y="60" width="380" height="30" rx="8" fill="#3d7fd0"/>
+<rect x="480" y="82" width="380" height="8" fill="#3d7fd0"/>
+<text x="492" y="80" class="head">time_entries</text>
+<rect x="490" y="94" width="26" height="14" rx="4" class="pill pk"/>
+<text x="503" y="104.5" class="tag" text-anchor="middle">PK</text>
+<text x="524" y="105" class="field" font-weight="bold">id</text>
+<text x="848" y="105" class="type" text-anchor="end">INT</text>
+<rect x="481" y="112" width="378" height="22" fill="#f6f8fb"/>
+<rect x="490" y="116" width="26" height="14" rx="4" class="pill fk"/>
+<text x="503" y="126.5" class="tag" text-anchor="middle">FK</text>
+<text x="524" y="127" class="field" font-weight="normal">user_id</text>
+<text x="848" y="127" class="type" text-anchor="end">INT FK → users.id</text>
+<text x="524" y="149" class="field" font-weight="normal">work_date</text>
+<text x="848" y="149" class="type" text-anchor="end">DATE INDEX</text>
+<rect x="481" y="156" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="171" class="field" font-weight="normal">start_time</text>
+<text x="848" y="171" class="type" text-anchor="end">TIME</text>
+<text x="524" y="193" class="field" font-weight="normal">end_time</text>
+<text x="848" y="193" class="type" text-anchor="end">TIME</text>
+<rect x="481" y="200" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="215" class="field" font-weight="normal">break_minutes</text>
+<text x="848" y="215" class="type" text-anchor="end">INT</text>
+<text x="524" y="237" class="field" font-weight="normal">work_type</text>
+<text x="848" y="237" class="type" text-anchor="end">ENUM (7 values)</text>
+<rect x="481" y="244" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="259" class="field" font-weight="normal">note</text>
+<text x="848" y="259" class="type" text-anchor="end">VARCHAR(500) NULL</text>
+<text x="524" y="281" class="field" font-weight="normal">hours</text>
+<text x="848" y="281" class="type" text-anchor="end">NUMERIC(5,2)</text>
+<rect x="481" y="288" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="303" class="field" font-weight="normal">created_at</text>
+<text x="848" y="303" class="type" text-anchor="end">DATETIME</text>
+<text x="524" y="325" class="field" font-weight="normal">updated_at</text>
+<text x="848" y="325" class="type" text-anchor="end">DATETIME</text>
+<rect x="481" y="332" width="378" height="22" fill="#f6f8fb"/>
+<rect x="490" y="336" width="26" height="14" rx="4" class="pill fk"/>
+<text x="503" y="346.5" class="tag" text-anchor="middle">FK</text>
+<text x="524" y="347" class="field" font-weight="normal">edited_by_admin_id</text>
+<text x="848" y="347" class="type" text-anchor="end">INT FK → users.id NULL</text>
+<rect x="480" y="400" width="380" height="302" rx="8" fill="#ffffff" stroke="#3d7fd0" stroke-width="1.5"/>
+<rect x="480" y="400" width="380" height="30" rx="8" fill="#3d7fd0"/>
+<rect x="480" y="422" width="380" height="8" fill="#3d7fd0"/>
+<text x="492" y="420" class="head">leave_requests</text>
+<rect x="490" y="434" width="26" height="14" rx="4" class="pill pk"/>
+<text x="503" y="444.5" class="tag" text-anchor="middle">PK</text>
+<text x="524" y="445" class="field" font-weight="bold">id</text>
+<text x="848" y="445" class="type" text-anchor="end">INT</text>
+<rect x="481" y="452" width="378" height="22" fill="#f6f8fb"/>
+<rect x="490" y="456" width="26" height="14" rx="4" class="pill fk"/>
+<text x="503" y="466.5" class="tag" text-anchor="middle">FK</text>
+<text x="524" y="467" class="field" font-weight="normal">user_id</text>
+<text x="848" y="467" class="type" text-anchor="end">INT FK → users.id</text>
+<text x="524" y="489" class="field" font-weight="normal">leave_type</text>
+<text x="848" y="489" class="type" text-anchor="end">ENUM (6 values)</text>
+<rect x="481" y="496" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="511" class="field" font-weight="normal">start_date</text>
+<text x="848" y="511" class="type" text-anchor="end">DATE</text>
+<text x="524" y="533" class="field" font-weight="normal">end_date</text>
+<text x="848" y="533" class="type" text-anchor="end">DATE</text>
+<rect x="481" y="540" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="555" class="field" font-weight="normal">working_days</text>
+<text x="848" y="555" class="type" text-anchor="end">INT</text>
+<text x="524" y="577" class="field" font-weight="normal">note</text>
+<text x="848" y="577" class="type" text-anchor="end">VARCHAR(500) NULL</text>
+<rect x="481" y="584" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="599" class="field" font-weight="normal">status</text>
+<text x="848" y="599" class="type" text-anchor="end">ENUM (4 values)</text>
+<rect x="490" y="610" width="26" height="14" rx="4" class="pill fk"/>
+<text x="503" y="620.5" class="tag" text-anchor="middle">FK</text>
+<text x="524" y="621" class="field" font-weight="normal">decided_by_id</text>
+<text x="848" y="621" class="type" text-anchor="end">INT FK → users.id NULL</text>
+<rect x="481" y="628" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="643" class="field" font-weight="normal">decided_at</text>
+<text x="848" y="643" class="type" text-anchor="end">DATETIME NULL</text>
+<text x="524" y="665" class="field" font-weight="normal">decision_note</text>
+<text x="848" y="665" class="type" text-anchor="end">VARCHAR(500) NULL</text>
+<rect x="481" y="672" width="378" height="22" fill="#f6f8fb"/>
+<text x="524" y="687" class="field" font-weight="normal">created_at</text>
+<text x="848" y="687" class="type" text-anchor="end">DATETIME</text>
+<text x="40" y="756" class="legend">Relationships: users 1—N time_entries (user, edited by admin), users 1—N leave_requests (requester, decided by), users 1—N notifications</text>
+</svg>

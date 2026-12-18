@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import pager %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h2 class="h3 m-0">Reports</h2>
+  <div class="d-flex gap-2">
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-primary {{ 'active' if kind == 'monthly' }}" href="{{ url_for('admin.reports', kind='monthly', year=year, month=month) }}">Monthly</a>
+      <a class="btn btn-outline-primary {{ 'active' if kind == 'yearly' }}" href="{{ url_for('admin.reports', kind='yearly', year=year, month=month) }}">Yearly</a>
+    </div>
+    <a class="btn btn-success btn-sm" href="{{ url_for('admin.export_xlsx', year=year, month=month) }}">⬇ Excel</a>
+  </div>
+</div>
+
+{% if kind == 'monthly' %}
+  {{ pager(prev, next, year, month, 'admin.reports', extra='&kind=monthly') }}
+{% else %}
+  <div class="d-flex justify-content-center align-items-center gap-3 mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.reports', kind='yearly', year=year-1) }}">← {{ year-1 }}</a>
+    <h4 class="m-0">Year {{ year }}</h4>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.reports', kind='yearly', year=year+1) }}">{{ year+1 }} →</a>
+  </div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      {% if kind == 'monthly' %}
+      <thead class="table-light">
+        <tr><th>Employee</th><th class="text-end">Days worked</th><th class="text-end">Total hours</th>
+            {% for w in work_types %}<th class="text-end small">{{ w.label }}</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="fw-semibold">{{ r.user.full_name }}</td>
+          <td class="text-end">{{ r.days_worked }}</td>
+          <td class="text-end fw-bold">{{ '%.2f'|format(r.hours|float) }}</td>
+          {% for w in work_types %}
+            <td class="text-end">{{ '%.2f'|format((r.by_type.get(w, 0))|float) if r.by_type.get(w) else '—' }}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+      {% else %}
+      <thead class="table-light">
+        <tr><th>Employee</th><th class="text-end">Hours worked</th><th class="text-end">Vacation entitlement</th>
+            <th class="text-end">Vacation taken</th><th class="text-end">Remaining</th><th class="text-end">Absence total (days)</th></tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="fw-semibold">{{ r.user.full_name }}</td>
+          <td class="text-end">{{ '%.2f'|format(r.hours|float) }}</td>
+          <td class="text-end">{{ r.vacation.total }}</td>
+          <td class="text-end">{{ r.vacation.approved }}</td>
+          <td class="text-end">{{ r.vacation.remaining }}</td>
+          <td class="text-end">{{ r.leave_days }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      {% endif %}
+    </table>
+  </div>
+</div>
+{% endblock %}

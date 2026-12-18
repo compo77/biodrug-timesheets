@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import status_badge, field %}
+{% block title %}Request #{{ req.id }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin.leave_list') }}" class="small">← Back to list</a>
+<div class="row g-4 mt-1">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm"><div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 m-0">{{ req.user.full_name }}</h2>
+        {{ status_badge(req) }}
+      </div>
+      <dl class="row mb-0">
+        <dt class="col-sm-4">Type</dt><dd class="col-sm-8">{{ req.leave_type_label }}</dd>
+        <dt class="col-sm-4">Period</dt><dd class="col-sm-8">{{ req.start_date.strftime('%d.%m.%Y') }} – {{ req.end_date.strftime('%d.%m.%Y') }}</dd>
+        <dt class="col-sm-4">Working days</dt><dd class="col-sm-8">{{ req.working_days }}</dd>
+        <dt class="col-sm-4">Employee note</dt><dd class="col-sm-8">{{ req.note or '—' }}</dd>
+        <dt class="col-sm-4">Submitted</dt><dd class="col-sm-8">{{ req.created_at.strftime('%d.%m.%Y %H:%M') }}</dd>
+        {% if req.decided_by %}
+        <dt class="col-sm-4">Decided by</dt><dd class="col-sm-8">{{ req.decided_by.full_name }} ({{ req.decided_at.strftime('%d.%m.%Y %H:%M') }})</dd>
+        <dt class="col-sm-4">Decision note</dt><dd class="col-sm-8">{{ req.decision_note or '—' }}</dd>
+        {% endif %}
+      </dl>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm mb-4"><div class="card-body">
+      <h3 class="h6 text-uppercase text-muted">Vacation {{ req.start_date.year }}</h3>
+      <div>Entitlement: <strong>{{ balance.total }}</strong> · Approved: <strong>{{ balance.approved }}</strong> · Pending: <strong>{{ balance.pending }}</strong></div>
+      <div>Remaining: <strong>{{ balance.remaining }}</strong> days</div>
+    </div></div>
+
+    {% if req.status.value == 'pending' %}
+    <div class="card border-0 shadow-sm"><div class="card-body">
+      <form method="post" action="{{ url_for('admin.leave_decide', req_id=req.id) }}">
+        {{ form.hidden_tag() }}
+        {{ field(form.decision_note) }}
+        <div class="d-flex gap-2">
+          <button name="action" value="approve" class="btn btn-success flex-fill">✓ Approve</button>
+          <button name="action" value="reject" class="btn btn-outline-danger flex-fill">✗ Reject</button>
+        </div>
+      </form>
+    </div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

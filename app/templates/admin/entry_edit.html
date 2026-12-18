@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import field %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm"><div class="card-body p-4">
+      <h2 class="h4 mb-1">{{ title }}</h2>
+      <p class="text-muted small mb-3">The change is saved and marked as made by an administrator.</p>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="row">
+          <div class="col-md-12">{{ field(form.work_date) }}</div>
+          <div class="col-md-6">{{ field(form.start_time) }}</div>
+          <div class="col-md-6">{{ field(form.end_time) }}</div>
+          <div class="col-md-6">{{ field(form.break_minutes) }}</div>
+          <div class="col-md-6">{{ field(form.work_type) }}</div>
+          <div class="col-md-12">{{ field(form.note) }}</div>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary">Save correction</button>
+          <a class="btn btn-outline-secondary" href="{{ url_for('admin.attendance', year=entry.work_date.year, month=entry.work_date.month, user_id=entry.user_id) }}">Back</a>
+        </div>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

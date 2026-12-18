@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import status_badge %}
+{% block title %}Requests{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h3 m-0">Absence requests</h2>
+  <div class="btn-group btn-group-sm">
+    <a class="btn btn-outline-primary {{ 'active' if status == 'pending' }}" href="?status=pending">Pending</a>
+    <a class="btn btn-outline-primary {{ 'active' if status == 'approved' }}" href="?status=approved">Approved</a>
+    <a class="btn btn-outline-primary {{ 'active' if status == 'rejected' }}" href="?status=rejected">Rejected</a>
+    <a class="btn btn-outline-primary {{ 'active' if status == 'all' }}" href="?status=all">All</a>
+  </div>
+</div>
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Working days</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in requests %}
+        <tr>
+          <td class="fw-semibold">{{ r.user.full_name }}</td>
+          <td>{{ r.leave_type_label }}</td>
+          <td>{{ r.start_date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ r.end_date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ r.working_days }}</td>
+          <td>{{ status_badge(r) }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.leave_detail', req_id=r.id) }}">Details</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No records.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

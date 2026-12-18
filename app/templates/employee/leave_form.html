@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import field %}
+{% block title %}New request{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h4 mb-3">New absence request</h2>
+        <p class="text-muted small">Weekends and public holidays are not counted. Administrators are notified and will approve or reject the request.</p>
+        <form method="post">
+          {{ form.hidden_tag() }}
+          {{ field(form.leave_type) }}
+          <div class="row">
+            <div class="col-md-6">{{ field(form.start_date) }}</div>
+            <div class="col-md-6">{{ field(form.end_date) }}</div>
+          </div>
+          {{ field(form.note) }}
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary">{{ form.submit.label.text }}</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('timesheet.leave_list') }}">Back</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

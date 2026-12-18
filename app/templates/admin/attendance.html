@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import pager, post_button %}
+{% block title %}Everyone's attendance{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h3 m-0">Employee attendance</h2>
+  <a class="btn btn-success btn-sm" href="{{ url_for('admin.export_xlsx', year=year, month=month) }}">⬇ Export to Excel</a>
+</div>
+
+<form class="row g-2 align-items-end mb-3" method="get">
+  <input type="hidden" name="year" value="{{ year }}">
+  <input type="hidden" name="month" value="{{ month }}">
+  <div class="col-md-4">
+    <label class="form-label small">Employee</label>
+    <select name="user_id" class="form-select" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == user_id }}>{{ u.full_name }}</option>{% endfor %}
+    </select>
+  </div>
+</form>
+
+{{ pager(prev, next, year, month, 'admin.attendance', extra=('&user_id=' ~ user_id if user_id else '')) }}
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Employee</th><th>Date</th><th>Time</th><th>Break</th><th>Hours</th><th>Type</th><th>Note</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for e in entries %}
+        <tr>
+          <td class="fw-semibold">{{ e.user.full_name }}</td>
+          <td>{{ e.work_date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ e.start_time.strftime('%H:%M') }} – {{ e.end_time.strftime('%H:%M') }}</td>
+          <td>{{ e.break_minutes }} min</td>
+          <td class="fw-semibold">{{ '%.2f'|format(e.hours|float) }}</td>
+          <td>{{ e.work_type_label }}</td>
+          <td class="text-muted">{{ e.note or '' }}{% if e.edited_by_admin_id %} <span class="badge bg-info text-dark">edited by admin</span>{% endif %}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.entry_edit', entry_id=e.id) }}">Correct</a>
+            {{ post_button(url_for('admin.entry_delete', entry_id=e.id), 'Delete', confirm='Really delete this entry?') }}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No entries for the selected filter.</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot class="table-light">
+        <tr><th colspan="4" class="text-end">Total</th><th>{{ '%.2f'|format(total|float) }} h</th><td colspan="3"></td></tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endblock %}

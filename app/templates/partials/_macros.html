@@ -1,0 +1,36 @@
+{# Render a WTForms field with Bootstrap 5 markup. #}
+{% macro field(f) -%}
+  {% set cls = 'form-select' if f.type == 'SelectField' else 'form-control' %}
+  {% set kw = {'class': cls ~ (' is-invalid' if f.errors else '')} %}
+  {% if f.type == 'DateField' %}{% set _ = kw.update({'type': 'date'}) %}{% endif %}
+  {% if f.type == 'TimeField' %}{% set _ = kw.update({'type': 'time'}) %}{% endif %}
+  {% if f.type == 'IntegerField' %}{% set _ = kw.update({'min': '0'}) %}{% endif %}
+  <div class="mb-3">
+    {{ f.label(class_='form-label fw-semibold') }}
+    {{ f(**kw) }}
+    {% for e in f.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+  </div>
+{%- endmacro %}
+
+{# Hidden CSRF + extra hidden fields for a POST button form. #}
+{% macro post_button(url, label, cls='btn btn-sm btn-outline-danger', confirm=None, extra=None) -%}
+  <form method="post" action="{{ url }}" class="d-inline"
+        {% if confirm %}onsubmit="return confirm('{{ confirm }}');"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if extra %}{% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}{% endif %}
+    <button type="submit" class="{{ cls }}">{{ label }}</button>
+  </form>
+{%- endmacro %}
+
+{% macro status_badge(req) -%}
+  {% set colors = {'pending': 'warning text-dark', 'approved': 'success', 'rejected': 'danger', 'cancelled': 'secondary'} %}
+  <span class="badge bg-{{ colors[req.status.value] }}">{{ req.status_label }}</span>
+{%- endmacro %}
+
+{% macro pager(prev, next, year, month, base, extra='') -%}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for(base, year=prev[0], month=prev[1]) }}{{ extra }}">← Previous</a>
+    <h4 class="m-0">{{ ['January','February','March','April','May','June','July','August','September','October','November','December'][month-1] }} {{ year }}</h4>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for(base, year=next[0], month=next[1]) }}{{ extra }}">Next →</a>
+  </div>
+{%- endmacro %}

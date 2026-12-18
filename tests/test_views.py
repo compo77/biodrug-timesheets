@@ -1,0 +1,183 @@
+import io
+import zipfile
+from datetime import date, timedelta
+
+from app.extensions import db
+from app.models import LeaveRequest, LeaveStatus, LeaveType, TimeEntry, WorkType
+from tests.conftest import login
+
+
+def _entry_form(day, start="08:00", end="16:30", brk="30", work_type="office", note=""):
+    return {
+        "work_date": day.isoformat(),
+        "start_time": start,
+        "end_time": end,
+        "break_minutes": brk,
+        "work_type": work_type,
+        "note": note,
+    }
+
+
+def test_anonymous_is_redirected_to_login(client):
+    r = client.get("/timesheet/")
+    assert r.status_code == 302
+    assert "/auth/login" in r.location
+
+
+def test_login_rejects_bad_password(client, employee):
+    r = login(client, "emp@example.com", "wrong-password")
+    assert r.status_code == 200
+    assert "Wrong e-mail" in r.get_data(as_text=True)
+
+
+def test_login_and_logout(client, employee):
+    r = login(client, "emp@example.com")
+    assert r.status_code == 302
+    assert client.get("/timesheet/").status_code == 200
+    client.post("/auth/logout")
+    assert client.get("/timesheet/").status_code == 302
+
+
+def test_inactive_user_cannot_login(client, employee, app):
+    employee.is_active_employee = False
+    db.session.commit()
+    r = login(client, "emp@example.com")
+    assert "Wrong e-mail" in r.get_data(as_text=True)
+
+
+def test_employee_creates_retroactive_entry_and_sees_total(client, employee):
+    login(client, "emp@example.com")
+    day = date.today() - timedelta(days=4)
+    r = client.post("/timesheet/new", data=_entry_form(day), follow_redirects=True)
+    assert r.status_code == 200
+    body = r.get_data(as_text=True)
+    assert "Entry saved" in body
+    assert "8.00 h" in body  # 08:00–16:30 minus 30 min
+
+
+def test_invalid_entry_shows_error(client, employee):
+    login(client, "emp@example.com")
+    day = date.today() - timedelta(days=1)
+    r = client.post("/timesheet/new", data=_entry_form(day, start="17:00", end="09:00"), follow_redirects=True)
+    assert "End time must be later" in r.get_data(as_text=True)
+
+
+def test_employee_cannot_edit_other_employees_entry(client, employee, admin, app):
+    with app.app_context():
+        e = TimeEntry(user_id=admin.id, work_date=date(2026, 3, 2), start_time=__import__("datetime").time(8),
+                      end_time=__import__("datetime").time(16), break_minutes=0,
+                      work_type=WorkType.OFFICE, hours=8)
+        db.session.add(e)
+        db.session.commit()
+        entry_id = e.id
+    login(client, "emp@example.com")
+    assert client.get(f"/timesheet/{entry_id}/edit").status_code == 403
+    assert client.post(f"/timesheet/{entry_id}/delete").status_code == 403
+
+
+def test_leave_request_flow_end_to_end(client, employee, admin, app):
+    login(client, "emp@example.com")
+    start = date(2026, 3, 2)
+    r = client.post("/leave/new", data={
+        "leave_type": LeaveType.VACATION.value,
+        "start_date": start.isoformat(),
+        "end_date": (start + timedelta(days=4)).isoformat(),
+        "note": "Chata",
+    }, follow_redirects=True)
+    assert "Request submitted" in r.get_data(as_text=True)
+
+    with app.app_context():
+        req = LeaveRequest.query.one()
+        req_id = req.id
+        assert req.status == LeaveStatus.PENDING
+        assert req.working_days == 5
+
+    # Admin sees it, the employee's balance shows it as pending.
+    client.post("/auth/logout")
+    login(client, "admin@example.com")
+    assert "Pending requests" in client.get("/admin/").get_data(as_text=True)
+    r = client.post(f"/admin/leave/{req_id}/decide", data={"action": "approve", "decision_note": "Ok"},
+                    follow_redirects=True)
+    assert "approved" in r.get_data(as_text=True)
+
+    with app.app_context():
+        assert db.session.get(LeaveRequest, req_id).status == LeaveStatus.APPROVED
+
+    client.post("/auth/logout")
+    login(client, "emp@example.com")
+    body = client.get("/leave/").get_data(as_text=True)
+    assert "Approved" in body
+    assert "Remaining" in body
+    notes = client.get("/notifications/").get_data(as_text=True)
+    assert "was approved" in notes
+
+
+def test_admin_pages_forbidden_for_employee(client, employee):
+    login(client, "emp@example.com")
+    for url in ["/admin/", "/admin/leave/", "/admin/attendance/", "/admin/reports/", "/admin/users/",
+                "/admin/export"]:
+        assert client.get(url).status_code == 403, url
+
+
+def test_admin_can_correct_entry(client, employee, admin, app):
+    import datetime as dt
+    with app.app_context():
+        e = TimeEntry(user_id=employee.id, work_date=date.today() - timedelta(days=2),
+                      start_time=dt.time(8), end_time=dt.time(12), break_minutes=0,
+                      work_type=WorkType.OFFICE, hours=4)
+        db.session.add(e)
+        db.session.commit()
+        entry_id = e.id
+    login(client, "admin@example.com")
+    day = date.today() - timedelta(days=2)
+    r = client.post(f"/admin/entries/{entry_id}/edit",
+                    data=_entry_form(day, start="08:00", end="17:00", brk="60", work_type="home_office"),
+                    follow_redirects=True)
+    assert "Entry corrected" in r.get_data(as_text=True)
+    with app.app_context():
+        e = db.session.get(TimeEntry, entry_id)
+        assert float(e.hours) == 8.0
+        assert e.work_type == WorkType.HOME_OFFICE
+        assert e.edited_by_admin_id is not None
+
+
+def test_admin_export_is_valid_xlsx(client, admin, employee, app):
+    login(client, "admin@example.com")
+    r = client.get("/admin/export?year=2026&month=3")
+    assert r.status_code == 200
+    assert r.mimetype == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    with zipfile.ZipFile(io.BytesIO(r.data)) as z:
+        assert "xl/workbook.xml" in z.namelist()
+
+
+def test_reports_pages_render(client, admin, employee):
+    login(client, "admin@example.com")
+    assert client.get("/admin/reports/?year=2026&month=3").status_code == 200
+    assert client.get("/admin/reports/?kind=yearly&year=2026").status_code == 200
+    assert client.get("/admin/attendance/?year=2026&month=3").status_code == 200
+
+
+def test_bad_month_returns_400(client, employee):
+    login(client, "emp@example.com")
+    assert client.get("/timesheet/?year=2026&month=13").status_code == 400
+
+
+def test_admin_cannot_demote_self(client, admin):
+    login(client, "admin@example.com")
+    r = client.post(f"/admin/users/{admin.id}/edit", data={
+        "email": "admin@example.com", "full_name": "Admin", "password": "",
+        "role": "employee", "vacation_days_per_year": "20", "is_active_employee": "y",
+    }, follow_redirects=True)
+    assert "You cannot remove" in r.get_data(as_text=True)
+
+
+def test_admin_creates_user_and_user_can_login(client, admin, app):
+    login(client, "admin@example.com")
+    r = client.post("/admin/users/new", data={
+        "email": "new@example.com", "full_name": "New User", "password": "password12345",
+        "role": "employee", "vacation_days_per_year": "25", "is_active_employee": "y",
+    }, follow_redirects=True)
+    assert "User created" in r.get_data(as_text=True)
+    client.post("/auth/logout")
+    r = login(client, "new@example.com", "password12345")
+    assert r.status_code == 302

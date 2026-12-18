@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    image: biodrug-timesheets:latest
+    env_file: .env
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DATABASE_URL: sqlite:////app/instance/timesheets.db
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - data:/app/instance
+    restart: unless-stopped
+
+volumes:
+  data:

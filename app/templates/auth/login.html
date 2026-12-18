@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import field %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-5 col-lg-4">
+    <div class="auth-card">
+      <div class="text-center mb-4">
+        <span class="brand-mark d-inline-grid mb-2" style="width:52px;height:52px;font-size:1.5rem">⏱</span>
+        <h1 class="h4 fw-bold mb-1">Welcome back</h1>
+        <p class="text-muted mb-0">{{ company_name }} · Timesheets</p>
+      </div>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        {{ field(form.email) }}
+        {{ field(form.password) }}
+        <button class="btn btn-primary w-100 py-2 fw-semibold rounded-3" style="background:var(--brand);border-color:var(--brand)">{{ form.submit.label.text }}</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Pending requests</h1>
+    <div class="subtitle">Any administrator can approve a request. The employee is notified of the decision.</div>
+  </div>
+</div>
+
+{% if pending %}
+<div class="row g-3">
+  {% for r in pending %}
+  <div class="col-md-6 col-xl-4">
+    <a class="tile" href="{{ url_for('admin.leave_detail', req_id=r.id) }}">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="tile-icon tint-orange">📨</div>
+        <span class="badge-soft warn">{{ r.working_days }} working days</span>
+      </div>
+      <div class="fw-semibold fs-5">{{ r.user.full_name }}</div>
+      <div class="tile-label">{{ r.leave_type_label }}</div>
+      <div class="mt-2">{{ r.start_date.strftime('%d.%m.%Y') }} – {{ r.end_date.strftime('%d.%m.%Y') }}</div>
+      <div class="tile-sub">Submitted {{ r.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel text-center py-5">
+  <div class="fs-1">🎉</div>
+  <div class="fw-semibold mt-2">No pending requests</div>
+  <div class="text-muted">You are all caught up.</div>
+</div>
+{% endif %}
+{% endblock %}

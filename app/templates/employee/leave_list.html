@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import status_badge, post_button %}
+{% block title %}Absence{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Vacation &amp; absence</h1>
+    <div class="subtitle">Your entitlement for {{ year }} and your requests</div>
+  </div>
+  <a class="btn-primary-soft text-decoration-none" href="{{ url_for('timesheet.leave_new') }}">＋ New request</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="tile">
+    <div class="tile-icon tint-blue">📆</div>
+    <div class="tile-label">Entitlement ({{ year }})</div>
+    <div class="tile-value">{{ balance.total }} days</div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="tile">
+    <div class="tile-icon tint-green">✅</div>
+    <div class="tile-label">Approved vacation</div>
+    <div class="tile-value">{{ balance.approved }} days</div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="tile">
+    <div class="tile-icon tint-orange">⏳</div>
+    <div class="tile-label">Pending approval</div>
+    <div class="tile-value">{{ balance.pending }} days</div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="tile">
+    <div class="tile-icon tint-violet">🌴</div>
+    <div class="tile-label">Remaining</div>
+    <div class="tile-value">{{ balance.remaining }} days</div>
+  </div></div>
+</div>
+
+<div class="panel">
+  <div class="table-responsive">
+    <table class="table table-clean align-middle mb-0">
+      <thead>
+        <tr><th>Type</th><th>From</th><th>To</th><th>Working days</th><th>Status</th><th>Note</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for r in requests %}
+        <tr>
+          <td class="fw-semibold">{{ r.leave_type_label }}</td>
+          <td>{{ r.start_date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ r.end_date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ r.working_days }}</td>
+          <td>{{ status_badge(r) }}
+            {% if r.decision_note %}<div class="small text-muted mt-1">{{ r.decision_note }}</div>{% endif %}</td>
+          <td class="text-muted">{{ r.note or '' }}</td>
+          <td class="text-end">
+            {% if r.status.value == 'pending' %}
+              {{ post_button(url_for('timesheet.leave_cancel', req_id=r.id), 'Cancel request', cls='btn btn-sm btn-light border text-danger', confirm='Cancel this request?') }}
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">You have no requests yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
