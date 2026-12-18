@@ -17,14 +17,15 @@ A simple attendance system for a small company (about 10 people):
 | Export     | openpyxl (`.xlsx` with summary, attendance and absence sheets)             |
 | Holidays   | `holidays` library (default country: SK / Slovakia)                        |
 | Server     | gunicorn (Docker)                                                          |
-| Tests      | pytest (31 tests: calculations, vacation rules, approval workflow, views, export) |
+| Tests      | pytest (57 tests: calculations, vacation rules, approval workflow, change history, views, export) |
+| Packaging  | [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`)            |
 
 ## Quick start (local)
 
-Requirements: Python 3.11+ and `make`.
+Requirements: [uv](https://docs.astral.sh/uv/getting-started/installation/) and `make`. uv downloads the Python version pinned in `.python-version` by itself, so the system or conda Python does not matter.
 
 ```bash
-make install            # creates .venv and installs dependencies
+make install            # creates .venv with the locked dependencies (uv sync)
 cp .env.example .env    # optional: set SECRET_KEY, company name, SMTP, ...
 make init-db            # creates the tables
 make create-admin       # creates the first administrator (interactive)
@@ -43,7 +44,7 @@ make seed-demo
 ## Docker
 
 ```bash
-cp .env.example .env            # set SECRET_KEY (required)
+cp .env.example .env            # set SECRET_KEY to a long random value (required)
 make docker-up                  # docker compose up -d --build
 docker compose exec app flask --app wsgi create-admin
 ```
@@ -56,11 +57,12 @@ Environment variables (or `.env`, see [.env.example](.env.example)):
 
 | Variable | Meaning | Default |
 |----------|---------|---------|
-| `SECRET_KEY` | Signs sessions and CSRF tokens – **must be set in production** | `dev-only-change-me` |
+| `SECRET_KEY` | Signs sessions and CSRF tokens. Placeholders (`change-me`, …) and values shorter than 16 characters are refused at startup. | empty = a random key is generated once into `instance/secret_key` |
 | `DATABASE_URL` | SQLAlchemy database URL | `sqlite:///instance/timesheets.db` |
 | `COMPANY_NAME` | Name shown in the header | `My company` |
 | `COUNTRY_HOLIDAYS` | Country code for public holidays | `SK` |
 | `DEFAULT_VACATION_DAYS` | Default vacation entitlement (days/year) | `20` |
+| `TIMESHEET_LOCK_DAY` | Day of the following month (1–28) after which employees can no longer add, change or delete entries of a month; administrators still can | `0` = never closed |
 | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_USE_TLS`, `MAIL_FROM` | SMTP for e-mail notifications | empty = in-app notifications only |
 | `SESSION_COOKIE_SECURE` | `1` when served over HTTPS | `0` |
 | `GUNICORN_WORKERS`, `PORT` | Server settings in Docker | `2`, `8000` |
@@ -69,11 +71,14 @@ If `MAIL_SERVER` is not set, notifications are stored in the app (the 🔔 icon)
 
 ## Rules and calculations
 
-- **Hours worked** = (end − start − break), in hours, rounded to 2 decimals. Validation: end must be later than start, break cannot be negative or longer than the interval, and the date cannot be more than one day in the future.
+- **Hours worked** = (end − start − break), in hours, rounded to 2 decimals. Validation: end must be later than start, break cannot be negative or longer than the interval, and the date cannot be more than one day in the future or before 1.1.2000.
 - **Working days of a request** = Monday–Friday, excluding public holidays in the selected period.
-- **Vacation balance** (for the calendar year in which the vacation starts) = entitlement − approved vacation − pending requests. A request that exceeds the balance is rejected, and an administrator cannot approve it either if it would exceed the entitlement.
-- Requests may not overlap (pending or approved), and an employee can cancel their own pending request.
-- An administrator can change or delete **any** attendance entry; a corrected entry is marked "edited by admin". Employees can only edit or delete their own entries.
+- **Vacation balance** (per calendar year) = entitlement − approved vacation − pending requests. A request over New Year is split: each year is charged only for the working days that fall into it. A request that exceeds the balance is rejected, and an administrator cannot approve it either if it would exceed the entitlement.
+- A request can be at most one year long and end at most two years ahead.
+- Requests may not overlap (pending or approved). An employee can cancel their own pending request, and an approved one until the day before it starts. An administrator can cancel any approved request (request detail → "Cancel approved absence"); the days return to the balance and the employee is notified.
+- An administrator can change or delete **any** attendance entry; a corrected entry is marked "edited by admin" and the employee can no longer change or delete it. Employees can only edit or delete their own entries.
+- Every created, changed and deleted attendance entry is recorded (who, when, before/after) and shown to administrators under Administration → Attendance change history.
+- Reports and the export include deactivated employees for the periods in which they have data (marked "inactive").
 - Work types: Office, Home office, Business trip, Blood donation, Funeral, Family member care (caregiver leave), Other. Leave types: Vacation, Doctor's appointment, Sick leave, Family member care (caregiver leave), Unpaid leave, Other.
 
 ## Project structure
@@ -83,7 +88,7 @@ app/
   __init__.py        # application factory, context processors, error pages
   config.py          # configuration from environment variables
   extensions.py      # db, login manager, CSRF
-  models.py          # User, TimeEntry, LeaveRequest, Notification + enums
+  models.py          # User, TimeEntry, TimeEntryAudit, LeaveRequest, Notification + enums
   forms.py           # WTForms forms
   services.py        # business logic: hours, working days, balance, approvals, notifications, reports
   exports.py         # Excel export (openpyxl)
@@ -97,13 +102,18 @@ app/
   static/css/app.css
 tests/               # pytest (services + HTTP views)
 wsgi.py              # entry point for gunicorn / flask CLI
-Dockerfile, docker-compose.yml, Makefile, requirements*.txt, pytest.ini
+pyproject.toml       # dependencies (runtime + dev group)
+uv.lock              # exact locked versions, used locally and in Docker
+Dockerfile, docker-compose.yml, Makefile, pytest.ini
 ```
 
 ## Make targets
 
 ```
 make help          list all targets
+make install       .venv with runtime dependencies
+make dev           .venv with runtime + development dependencies
+make lock          update uv.lock after editing pyproject.toml
 make test          run pytest
 make lint          run ruff check
 make fmt           run ruff check --fix
@@ -121,9 +131,9 @@ make clean         remove caches and the local database
 
 ## Limitations and next steps
 
-- **Migrations:** tables are created with `init-db` or on startup (`db.create_all`). A schema change will require Flask-Migrate (Alembic).
+- **Migrations:** tables are created with `init-db` or on startup (`db.create_all`), which also adds new tables (such as `time_entry_audit`) to an existing database. Changing an existing table will require Flask-Migrate (Alembic).
 - **Password reset:** not implemented. An administrator can change a user's password in user management; employees can change theirs under "Change password".
 - **Overlapping hours:** the system does not check whether two entries on the same day overlap in time.
 - **Half-day vacation** and carrying over balances between years are not supported.
-- **Database:** SQLite is sufficient for about 10 users. For PostgreSQL, set `DATABASE_URL` and install `psycopg[binary]`. This option has not been tested.
+- **Database:** SQLite is sufficient for about 10 users. For PostgreSQL, set `DATABASE_URL` and add `psycopg[binary]` (`uv add "psycopg[binary]"`). This option has not been tested.
 - **Authentication:** e-mail and password only (no SSO or 2FA). Run it behind an HTTPS reverse proxy (nginx, Caddy, Traefik) and set `SESSION_COOKIE_SECURE=1`.

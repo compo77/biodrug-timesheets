@@ -50,7 +50,7 @@
             {% if r.decision_note %}<div class="small text-muted mt-1">{{ r.decision_note }}</div>{% endif %}</td>
           <td class="text-muted">{{ r.note or '' }}</td>
           <td class="text-end">
-            {% if r.status.value == 'pending' %}
+            {% if can_cancel(r) %}
               {{ post_button(url_for('timesheet.leave_cancel', req_id=r.id), 'Cancel request', cls='btn btn-sm btn-light border text-danger', confirm='Cancel this request?') }}
             {% endif %}
           </td>

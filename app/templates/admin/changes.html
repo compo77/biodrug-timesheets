@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Attendance change history{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h3 m-0">Attendance change history</h2>
+</div>
+<p class="text-muted small">Every created, changed and deleted attendance entry, newest first (last 300). Times are in UTC.</p>
+
+<form class="row g-2 align-items-end mb-3" method="get">
+  <div class="col-md-4">
+    <label class="form-label small">Employee</label>
+    <select name="user_id" class="form-select" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == user_id }}>{{ u.full_name }}</option>{% endfor %}
+    </select>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light"><tr><th>When</th><th>Employee</th><th>Action</th><th>Changed by</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>
+      {% for h in items %}
+        <tr>
+          <td class="text-nowrap">{{ h.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+          <td class="fw-semibold">{{ h.user.full_name }}</td>
+          <td>{% set colors = {'created': 'success', 'updated': 'warning text-dark', 'deleted': 'danger'} %}<span class="badge bg-{{ colors.get(h.action, 'secondary') }}">{{ h.action }}</span></td>
+          <td>{{ h.actor.full_name }}{% if h.actor_id != h.user_id %} <span class="badge bg-info text-dark">admin</span>{% endif %}</td>
+          <td class="small text-muted">{{ h.before or '—' }}</td>
+          <td class="small">{{ h.after or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No changes recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

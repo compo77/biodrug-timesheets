@@ -1,18 +1,62 @@
 """Application factory."""
 from __future__ import annotations
 
+import os
+import secrets
+import time
 from pathlib import Path
 
 from flask import Flask, render_template
 from flask_login import current_user
 
-from .config import Config
+from .config import BASE_DIR, Config
 from .extensions import csrf, db, login_manager
+
+MIN_SECRET_KEY_LENGTH = 16
+PLACEHOLDER_SECRET_KEYS = {"change-me", "changeme", "dev-only-change-me", "secret", "test"}
+
+
+def _generated_secret_key() -> str:
+    """Random key created on first start and kept in instance/secret_key (mode 600)."""
+    path = BASE_DIR / "instance" / "secret_key"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # O_EXCL: when several workers start at once, only one creates the file.
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        with os.fdopen(fd, "w") as handle:
+            handle.write(secrets.token_hex(32))
+    for _ in range(50):  # another worker may still be writing the file
+        key = path.read_text().strip()
+        if key:
+            return key
+        time.sleep(0.1)
+    raise RuntimeError(f"{path} is empty. Delete it or set SECRET_KEY.")
+
+
+def _ensure_secret_key(app: Flask) -> None:
+    """Never run with a guessable key: it would let anyone forge an admin session."""
+    key = app.config.get("SECRET_KEY") or ""
+    if app.config.get("TESTING"):
+        return
+    if not key:
+        app.config["SECRET_KEY"] = _generated_secret_key()
+        return
+    if key.lower() in PLACEHOLDER_SECRET_KEYS or len(key) < MIN_SECRET_KEY_LENGTH:
+        raise RuntimeError(
+            "SECRET_KEY is a placeholder or shorter than "
+            f"{MIN_SECRET_KEY_LENGTH} characters. Set a long random value, e.g. "
+            "`python -c \"import secrets; print(secrets.token_hex(32))\"`, "
+            "or leave it empty to have one generated in instance/secret_key."
+        )
 
 
 def create_app(config_object: type | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=False)
     app.config.from_object(config_object or Config)
+    _ensure_secret_key(app)
 
     # Make sure the SQLite folder exists when using the default URL.
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite:///"):

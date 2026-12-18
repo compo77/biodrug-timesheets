@@ -1,30 +1,33 @@
 # Biodrug timesheets – common developer / ops commands.
 # Usage: `make help`
 
-PYTHON ?= python3
-VENV   ?= .venv
-BIN    := $(VENV)/bin
+# Dependencies are managed with uv (https://docs.astral.sh/uv/): pyproject.toml + uv.lock.
+# uv downloads the Python version pinned in .python-version, so the system/conda Python
+# does not matter.
+UV     ?= uv
 PORT   ?= 8000
 IMAGE  ?= biodrug-timesheets
-FLASK  := $(BIN)/flask --app wsgi
+# --no-sync: app commands use the environment as `make install` / `make dev` left it.
+FLASK  := $(UV) run --no-sync flask --app wsgi
 
 .DEFAULT_GOAL := help
-.PHONY: help venv install dev run init-db seed-demo create-admin test lint fmt \
+.PHONY: help install dev lock upgrade run init-db seed-demo create-admin test lint fmt \
         docker-build docker-up docker-down docker-logs docker-shell clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "} {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-venv: ## Create the virtualenv
-	$(PYTHON) -m venv $(VENV)
+install: ## Create .venv with the runtime dependencies from uv.lock
+	$(UV) sync --frozen --no-dev
 
-install: venv ## Install runtime dependencies
-	$(BIN)/pip install -q --upgrade pip
-	$(BIN)/pip install -q -r requirements.txt
+dev: ## Create .venv with runtime + development dependencies
+	$(UV) sync --frozen
 
-dev: venv ## Install runtime + development dependencies
-	$(BIN)/pip install -q --upgrade pip
-	$(BIN)/pip install -q -r requirements-dev.txt
+lock: ## Update uv.lock after editing pyproject.toml
+	$(UV) lock
+
+upgrade: ## Upgrade the locked versions of indirect dependencies
+	$(UV) lock --upgrade
 
 run: ## Run the development server on $(PORT)
 	$(FLASK) run --debug --port $(PORT)
@@ -39,13 +42,13 @@ create-admin: init-db ## Create an administrator (interactive)
 	$(FLASK) create-admin
 
 test: ## Run the test suite
-	$(BIN)/pytest
+	$(UV) run pytest
 
 lint: ## Lint with ruff
-	$(BIN)/ruff check app tests wsgi.py
+	$(UV) run ruff check app tests wsgi.py
 
 fmt: ## Auto-format and fix lint issues
-	$(BIN)/ruff check --fix app tests wsgi.py
+	$(UV) run ruff check --fix app tests wsgi.py
 
 docker-build: ## Build the Docker image
 	docker build -t $(IMAGE) .

@@ -181,3 +181,121 @@ def test_admin_creates_user_and_user_can_login(client, admin, app):
     client.post("/auth/logout")
     r = login(client, "new@example.com", "password12345")
     assert r.status_code == 302
+
+
+def test_employee_cannot_overwrite_admin_correction(client, employee, admin, app):
+    day = date.today() - timedelta(days=2)
+    login(client, "emp@example.com")
+    client.post("/timesheet/new", data=_entry_form(day))
+    entry_id = TimeEntry.query.one().id
+    client.post("/auth/logout")
+
+    login(client, "admin@example.com")
+    client.post(f"/admin/entries/{entry_id}/edit", data=_entry_form(day, start="08:00", end="12:00", brk="0"))
+    assert "Before:" in client.get(f"/admin/entries/{entry_id}/edit").get_data(as_text=True)
+    client.post("/auth/logout")
+
+    login(client, "emp@example.com")
+    r = client.get(f"/timesheet/{entry_id}/edit", follow_redirects=True)
+    assert "corrected by an administrator" in r.get_data(as_text=True)
+    client.post(f"/timesheet/{entry_id}/edit", data=_entry_form(day, start="06:00", end="22:00", brk="0"))
+    r = client.post(f"/timesheet/{entry_id}/delete", follow_redirects=True)
+    assert "corrected by an administrator" in r.get_data(as_text=True)
+    entry = db.session.get(TimeEntry, entry_id)
+    assert entry is not None and float(entry.hours) == 4.0
+
+
+def test_admin_sees_change_history_of_deleted_entry(client, employee, admin):
+    day = date.today() - timedelta(days=2)
+    login(client, "emp@example.com")
+    client.post("/timesheet/new", data=_entry_form(day))
+    entry_id = TimeEntry.query.one().id
+    client.post(f"/timesheet/{entry_id}/delete")
+    assert client.get("/admin/changes/").status_code == 403
+    client.post("/auth/logout")
+
+    login(client, "admin@example.com")
+    body = client.get("/admin/changes/").get_data(as_text=True)
+    assert "deleted" in body and "created" in body and "8.00 h" in body
+
+
+def test_admin_revokes_approved_leave(client, employee, admin):
+    login(client, "emp@example.com")
+    client.post("/leave/new", data={"leave_type": "vacation", "start_date": "2026-03-02",
+                                    "end_date": "2026-03-06", "note": ""})
+    req_id = LeaveRequest.query.one().id
+    assert client.post(f"/admin/leave/{req_id}/revoke").status_code == 403
+    client.post("/auth/logout")
+
+    login(client, "admin@example.com")
+    client.post(f"/admin/leave/{req_id}/decide", data={"action": "approve", "decision_note": ""})
+    assert "Cancel approved absence" in client.get(f"/admin/leave/{req_id}").get_data(as_text=True)
+    r = client.post(f"/admin/leave/{req_id}/revoke", data={"decision_note": "Mistake"}, follow_redirects=True)
+    assert "was cancelled" in r.get_data(as_text=True)
+    assert db.session.get(LeaveRequest, req_id).status == LeaveStatus.CANCELLED
+    assert client.get("/admin/leave/?status=cancelled").status_code == 200
+
+
+def test_employee_cancels_upcoming_approved_leave(client, employee, admin):
+    start = date.today() + timedelta(days=30)
+    login(client, "emp@example.com")
+    client.post("/leave/new", data={"leave_type": "other", "start_date": start.isoformat(),
+                                    "end_date": (start + timedelta(days=6)).isoformat(), "note": ""})
+    req_id = LeaveRequest.query.one().id
+    client.post("/auth/logout")
+    login(client, "admin@example.com")
+    client.post(f"/admin/leave/{req_id}/decide", data={"action": "approve", "decision_note": ""})
+    client.post("/auth/logout")
+
+    login(client, "emp@example.com")
+    assert "Cancel request" in client.get("/leave/").get_data(as_text=True)
+    client.post(f"/leave/{req_id}/cancel")
+    assert db.session.get(LeaveRequest, req_id).status == LeaveStatus.CANCELLED
+
+
+def test_out_of_range_dates_do_not_crash(client, employee):
+    login(client, "emp@example.com")
+    r = client.post("/leave/new", data={"leave_type": "other", "start_date": "9999-12-30",
+                                        "end_date": "9999-12-31", "note": ""})
+    assert r.status_code == 200 and "too far in the future" in r.get_data(as_text=True)
+    r = client.post("/timesheet/new", data=_entry_form(date(1900, 1, 1)))
+    assert "cannot be earlier" in r.get_data(as_text=True)
+    assert LeaveRequest.query.count() == 0 and TimeEntry.query.count() == 0
+
+
+def test_export_keeps_user_text_as_text_and_inactive_users(client, admin, employee, app):
+    import openpyxl
+
+    day = date.today() - timedelta(days=2)
+    formula = '=HYPERLINK("http://example.com","click")'
+    login(client, "emp@example.com")
+    client.post("/timesheet/new", data=_entry_form(day, note=formula))
+    client.post("/auth/logout")
+    employee.full_name = "=1+1"
+    employee.is_active_employee = False
+    db.session.commit()
+
+    login(client, "admin@example.com")
+    r = client.get(f"/admin/export?year={day.year}&month={day.month}")
+    wb = openpyxl.load_workbook(io.BytesIO(r.data))
+    cells = [c for ws in wb for row in ws.iter_rows(min_row=2) for c in row]
+    assert not [c.value for c in cells if c.data_type == "f"]
+    assert formula in [c.value for c in cells]
+    assert "=1+1 (inactive)" in [row[0].value for row in wb["Summary"].iter_rows(min_row=2)]
+    assert "inactive" in client.get(f"/admin/reports/?year={day.year}&month={day.month}").get_data(as_text=True)
+
+
+def test_export_shows_days_within_month_for_leave_over_new_year(client, admin, employee, app):
+    import openpyxl
+
+    from app import services
+
+    req = services.create_leave_request(employee, LeaveType.VACATION, date(2026, 12, 21), date(2027, 1, 15), None)
+    services.decide_leave_request(req, admin, True, None)
+    login(client, "admin@example.com")
+    wb = openpyxl.load_workbook(io.BytesIO(client.get("/admin/export?year=2027&month=1").data))
+    row = [c.value for c in next(wb["Absences"].iter_rows(min_row=2))]
+    assert row[4] == req.working_days
+    assert row[5] == services.working_days_in_year(date(2026, 12, 21), date(2027, 1, 15), 2027)
+    assert row[5] < row[4]
+    assert "Vacation 2027" in client.get(f"/admin/leave/{req.id}").get_data(as_text=True)

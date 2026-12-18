@@ -10,7 +10,9 @@ load_dotenv(BASE_DIR / ".env")
 
 
 class Config:
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
+    # Empty = generate a random key on first start and keep it in instance/secret_key.
+    # Placeholder or short values are refused at startup (see app/__init__.py).
+    SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         "DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'timesheets.db'}"
     )
@@ -26,6 +28,10 @@ class Config:
     COMPANY_NAME = os.environ.get("COMPANY_NAME", "My company")
     COUNTRY_HOLIDAYS = os.environ.get("COUNTRY_HOLIDAYS", "SK")  # ISO code for `holidays`
     DEFAULT_VACATION_DAYS = int(os.environ.get("DEFAULT_VACATION_DAYS", "20"))
+    # Day of the following month (1-28) after which employees can no longer add, change
+    # or delete entries of a month. 0 = months are never closed. Administrators are
+    # not restricted.
+    TIMESHEET_LOCK_DAY = int(os.environ.get("TIMESHEET_LOCK_DAY", "0"))
 
     # Optional SMTP for e-mail notifications. If MAIL_SERVER is empty, notifications
     # are stored in the in-app inbox only.

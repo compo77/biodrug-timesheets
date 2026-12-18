@@ -19,7 +19,15 @@ from flask_login import current_user
 from .. import exports, services
 from ..extensions import db
 from ..forms import CancelForm, DecisionForm, TimeEntryForm, UserForm
-from ..models import LeaveRequest, LeaveStatus, Role, TimeEntry, User, WorkType
+from ..models import (
+    LeaveRequest,
+    LeaveStatus,
+    Role,
+    TimeEntry,
+    TimeEntryAudit,
+    User,
+    WorkType,
+)
 from ..services import TimeEntryData, ValidationError
 from .helpers import admin_required, period_from_args, shift_month
 
@@ -59,11 +67,15 @@ def leave_list():
 @admin_required
 def leave_detail(req_id: int):
     req = db.get_or_404(LeaveRequest, req_id)
-    balance = services.vacation_balance(req.user, req.start_date.year)
+    # A request over New Year is charged to both years, so show both balances.
+    balances = [
+        (year, services.vacation_balance(req.user, year))
+        for year in range(req.start_date.year, req.end_date.year + 1)
+    ]
     return render_template(
         "admin/leave_detail.html",
         req=req,
-        balance=balance,
+        balances=balances,
         form=DecisionForm(),
     )
 
@@ -84,6 +96,23 @@ def leave_decide(req_id: int):
             req, current_user, approve=action == "approve", decision_note=form.decision_note.data
         )
         flash("Request was " + ("approved." if action == "approve" else "rejected."), "success")
+    except ValidationError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("admin.leave_detail", req_id=req.id))
+
+
+@bp.route("/leave/<int:req_id>/revoke", methods=["POST"])
+@admin_required
+def leave_revoke(req_id: int):
+    """Cancel an already approved request (e.g. plans changed, approved by mistake)."""
+    req = db.get_or_404(LeaveRequest, req_id)
+    form = DecisionForm()
+    if not form.validate_on_submit():
+        flash("Invalid form, please try again.", "danger")
+        return redirect(url_for("admin.leave_detail", req_id=req.id))
+    try:
+        services.revoke_leave_request(req, current_user, form.decision_note.data)
+        flash("The approved request was cancelled and the employee notified.", "success")
     except ValidationError as exc:
         flash(str(exc), "danger")
     return redirect(url_for("admin.leave_detail", req_id=req.id))
@@ -140,16 +169,18 @@ def entry_edit(entry_id: int):
                 work_type=WorkType(form.work_type.data),
                 note=form.note.data,
             )
-            services.apply_time_entry(entry, data)
-            entry.edited_by_admin_id = current_user.id
-            db.session.commit()
+            services.save_time_entry(entry, data, current_user, as_admin=True)
             flash("Entry corrected.", "success")
             return redirect(url_for("admin.attendance", year=entry.work_date.year,
                                     month=entry.work_date.month, user_id=entry.user_id))
         except ValidationError as exc:
             flash(str(exc), "danger")
     return render_template(
-        "admin/entry_edit.html", form=form, entry=entry, title=f"Correct entry – {entry.user.full_name}"
+        "admin/entry_edit.html",
+        form=form,
+        entry=entry,
+        history=services.entry_history(entry.id),
+        title=f"Correct entry – {entry.user.full_name}",
     )
 
 
@@ -158,10 +189,26 @@ def entry_edit(entry_id: int):
 def entry_delete(entry_id: int):
     entry = db.get_or_404(TimeEntry, entry_id)
     year, month, user_id = entry.work_date.year, entry.work_date.month, entry.user_id
-    db.session.delete(entry)
-    db.session.commit()
+    services.delete_time_entry(entry, current_user, as_admin=True)
     flash("Entry deleted.", "info")
     return redirect(url_for("admin.attendance", year=year, month=month, user_id=user_id))
+
+
+@bp.route("/changes/")
+@admin_required
+def changes():
+    """History of attendance changes, including deleted entries."""
+    user_id = request.args.get("user_id", type=int)
+    query = TimeEntryAudit.query
+    if user_id:
+        query = query.filter(TimeEntryAudit.user_id == user_id)
+    items = query.order_by(TimeEntryAudit.created_at.desc(), TimeEntryAudit.id.desc()).limit(300).all()
+    return render_template(
+        "admin/changes.html",
+        items=items,
+        users=User.query.order_by(User.full_name).all(),
+        user_id=user_id,
+    )
 
 
 # --------------------------------------------------------------------------- #
