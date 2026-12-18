@@ -135,9 +135,7 @@ def entry_new():
     if form.validate_on_submit():
         try:
             entry = TimeEntry(user_id=current_user.id)
-            services.apply_time_entry(entry, _entry_data(form))
-            db.session.add(entry)
-            db.session.commit()
+            services.save_time_entry(entry, _entry_data(form), current_user)
             flash("Entry saved.", "success")
             return redirect(url_for("timesheet.month_view", year=entry.work_date.year, month=entry.work_date.month))
         except ValidationError as exc:
@@ -151,13 +149,16 @@ def entry_edit(entry_id: int):
     entry = db.get_or_404(TimeEntry, entry_id)
     if entry.user_id != current_user.id:
         abort(403)
+    locked = services.employee_lock_reason(entry)
+    if locked:
+        flash(locked, "warning")
+        return redirect(url_for("timesheet.month_view", year=entry.work_date.year, month=entry.work_date.month))
     form = TimeEntryForm(obj=entry)
     if request.method == "GET":
         form.work_type.data = entry.work_type.value
     if form.validate_on_submit():
         try:
-            services.apply_time_entry(entry, _entry_data(form))
-            db.session.commit()
+            services.save_time_entry(entry, _entry_data(form), current_user)
             flash("Entry updated.", "success")
             return redirect(url_for("timesheet.month_view", year=entry.work_date.year, month=entry.work_date.month))
         except ValidationError as exc:
@@ -172,9 +173,11 @@ def entry_delete(entry_id: int):
     if entry.user_id != current_user.id:
         abort(403)
     year, month = entry.work_date.year, entry.work_date.month
-    db.session.delete(entry)
-    db.session.commit()
-    flash("Entry deleted.", "info")
+    try:
+        services.delete_time_entry(entry, current_user)
+        flash("Entry deleted.", "info")
+    except ValidationError as exc:
+        flash(str(exc), "warning")
     return redirect(url_for("timesheet.month_view", year=year, month=month))
 
 
@@ -195,8 +198,7 @@ def leave_list():
         requests=requests_,
         balance=services.vacation_balance(current_user, year),
         year=year,
-        form=LeaveRequestForm(),
-        cancel_form=CancelForm(),
+        can_cancel=services.can_owner_cancel,
     )
 
 

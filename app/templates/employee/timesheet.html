@@ -40,8 +40,8 @@
 
         {% for e in shown %}
           <a class="cal-chip t-{{ e.work_type.value }}" href="{{ url_for('timesheet.entry_edit', entry_id=e.id) }}"
-             title="{{ e.work_type_label }}{% if e.note %} – {{ e.note }}{% endif %}">
-            <span class="cc-time">{{ e.start_time.strftime('%H:%M') }}–{{ e.end_time.strftime('%H:%M') }}</span>
+             title="{{ e.work_type_label }}{% if e.note %} – {{ e.note }}{% endif %}{% if e.edited_by_admin_id %} (corrected by an administrator, locked){% endif %}">
+            <span class="cc-time">{% if e.edited_by_admin_id %}🔒 {% endif %}{{ e.start_time.strftime('%H:%M') }}–{{ e.end_time.strftime('%H:%M') }}</span>
             <span>{{ '%.1f'|format(e.hours|float) }}h</span>
           </a>
         {% endfor %}
@@ -64,5 +64,6 @@
   <span class="lg-trip">Business trip</span>
   <span class="lg-family">Family care</span>
   <span class="lg-other">Other</span>
+  <span class="text-muted">🔒 corrected by an administrator (cannot be changed)</span>
 </div>
 {% endblock %}

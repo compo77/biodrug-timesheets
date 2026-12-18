@@ -152,6 +152,25 @@ class TimeEntry(db.Model):
         return self.work_type.label
 
 
+class TimeEntryAudit(db.Model):
+    """Append-only history of attendance changes (who changed what and when)."""
+
+    __tablename__ = "time_entry_audit"
+
+    id = db.Column(db.Integer, primary_key=True)
+    # No foreign key on purpose: the history must survive deletion of the entry.
+    entry_id = db.Column(db.Integer, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    actor_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    action = db.Column(db.String(20), nullable=False)  # created / updated / deleted
+    before = db.Column(db.String(700), nullable=True)
+    after = db.Column(db.String(700), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+    actor = db.relationship("User", foreign_keys=[actor_id])
+
+
 class LeaveRequest(db.Model):
     __tablename__ = "leave_requests"
 

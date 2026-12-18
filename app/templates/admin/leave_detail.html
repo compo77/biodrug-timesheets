@@ -17,18 +17,20 @@
         <dt class="col-sm-4">Employee note</dt><dd class="col-sm-8">{{ req.note or '—' }}</dd>
         <dt class="col-sm-4">Submitted</dt><dd class="col-sm-8">{{ req.created_at.strftime('%d.%m.%Y %H:%M') }}</dd>
         {% if req.decided_by %}
-        <dt class="col-sm-4">Decided by</dt><dd class="col-sm-8">{{ req.decided_by.full_name }} ({{ req.decided_at.strftime('%d.%m.%Y %H:%M') }})</dd>
+        <dt class="col-sm-4">{{ 'Cancelled by' if req.status.value == 'cancelled' else 'Decided by' }}</dt><dd class="col-sm-8">{{ req.decided_by.full_name }} ({{ req.decided_at.strftime('%d.%m.%Y %H:%M') }})</dd>
         <dt class="col-sm-4">Decision note</dt><dd class="col-sm-8">{{ req.decision_note or '—' }}</dd>
         {% endif %}
       </dl>
     </div></div>
   </div>
   <div class="col-lg-5">
+    {% for year, balance in balances %}
     <div class="card border-0 shadow-sm mb-4"><div class="card-body">
-      <h3 class="h6 text-uppercase text-muted">Vacation {{ req.start_date.year }}</h3>
+      <h3 class="h6 text-uppercase text-muted">Vacation {{ year }}</h3>
       <div>Entitlement: <strong>{{ balance.total }}</strong> · Approved: <strong>{{ balance.approved }}</strong> · Pending: <strong>{{ balance.pending }}</strong></div>
       <div>Remaining: <strong>{{ balance.remaining }}</strong> days</div>
     </div></div>
+    {% endfor %}
 
     {% if req.status.value == 'pending' %}
     <div class="card border-0 shadow-sm"><div class="card-body">
@@ -39,6 +41,17 @@
           <button name="action" value="approve" class="btn btn-success flex-fill">✓ Approve</button>
           <button name="action" value="reject" class="btn btn-outline-danger flex-fill">✗ Reject</button>
         </div>
+      </form>
+    </div></div>
+    {% elif req.status.value == 'approved' %}
+    <div class="card border-0 shadow-sm"><div class="card-body">
+      <h3 class="h6 text-uppercase text-muted">Cancel approved absence</h3>
+      <p class="small text-muted">The days are returned to the employee's balance and the employee is notified.</p>
+      <form method="post" action="{{ url_for('admin.leave_revoke', req_id=req.id) }}"
+            onsubmit="return confirm('Cancel this approved absence?');">
+        {{ form.hidden_tag() }}
+        {{ field(form.decision_note) }}
+        <button class="btn btn-outline-danger w-100">Cancel approved absence</button>
       </form>
     </div></div>
     {% endif %}

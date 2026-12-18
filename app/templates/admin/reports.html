@@ -34,7 +34,7 @@
       <tbody>
       {% for r in rows %}
         <tr>
-          <td class="fw-semibold">{{ r.user.full_name }}</td>
+          <td class="fw-semibold">{{ r.user.full_name }}{% if not r.user.is_active_employee %} <span class="badge bg-secondary">inactive</span>{% endif %}</td>
           <td class="text-end">{{ r.days_worked }}</td>
           <td class="text-end fw-bold">{{ '%.2f'|format(r.hours|float) }}</td>
           {% for w in work_types %}
@@ -51,7 +51,7 @@
       <tbody>
       {% for r in rows %}
         <tr>
-          <td class="fw-semibold">{{ r.user.full_name }}</td>
+          <td class="fw-semibold">{{ r.user.full_name }}{% if not r.user.is_active_employee %} <span class="badge bg-secondary">inactive</span>{% endif %}</td>
           <td class="text-end">{{ '%.2f'|format(r.hours|float) }}</td>
           <td class="text-end">{{ r.vacation.total }}</td>
           <td class="text-end">{{ r.vacation.approved }}</td>

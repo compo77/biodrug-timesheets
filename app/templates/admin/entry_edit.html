@@ -23,6 +23,19 @@
         </div>
       </form>
     </div></div>
+
+    <div class="card border-0 shadow-sm mt-4"><div class="card-body p-4">
+      <h3 class="h6 text-uppercase text-muted mb-3">Change history</h3>
+      {% for h in history %}
+        <div class="small mb-2">
+          <strong>{{ h.created_at.strftime('%d.%m.%Y %H:%M') }} UTC</strong> · {{ h.action }} by {{ h.actor.full_name }}
+          {% if h.before %}<div class="text-muted">Before: {{ h.before }}</div>{% endif %}
+          {% if h.after %}<div>After: {{ h.after }}</div>{% endif %}
+        </div>
+      {% else %}
+        <div class="small text-muted">No recorded changes (the entry is older than the change history).</div>
+      {% endfor %}
+    </div></div>
   </div>
 </div>
 {% endblock %}

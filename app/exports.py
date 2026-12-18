@@ -24,6 +24,22 @@ def _write_header(ws, headers: list[str]) -> None:
     ws.freeze_panes = "A2"
 
 
+def _append(ws, values: list) -> None:
+    """Append a row; user text must stay text.
+
+    openpyxl turns any string starting with "=" into a formula, so a note or a name
+    like `=HYPERLINK(...)` would run in the administrator's spreadsheet.
+    """
+    ws.append(values)
+    for cell in ws[ws.max_row]:
+        if isinstance(cell.value, str) and cell.data_type == "f":
+            cell.data_type = "s"
+
+
+def _display_name(user) -> str:
+    return user.full_name if user.is_active_employee else f"{user.full_name} (inactive)"
+
+
 def _autosize(ws) -> None:
     for idx, column in enumerate(ws.columns, start=1):
         width = max((len(str(c.value)) for c in column if c.value is not None), default=8)
@@ -42,13 +58,14 @@ def build_workbook(year: int, month: int) -> io.BytesIO:
         ["Employee", "Days worked", "Hours worked", *[w.label for w in WorkType]],
     )
     for row in services.monthly_report(year, month):
-        ws.append(
+        _append(
+            ws,
             [
-                row["user"].full_name,
+                _display_name(row["user"]),
                 row["days_worked"],
                 float(row["hours"]),
                 *[float(row["by_type"].get(w, 0)) for w in WorkType],
-            ]
+            ],
         )
     _autosize(ws)
 
@@ -68,9 +85,10 @@ def build_workbook(year: int, month: int) -> io.BytesIO:
         .all()
     )
     for e in entries:
-        ws.append(
+        _append(
+            ws,
             [
-                e.user.full_name,
+                _display_name(e.user),
                 e.work_date,
                 e.start_time.strftime("%H:%M"),
                 e.end_time.strftime("%H:%M"),
@@ -78,7 +96,7 @@ def build_workbook(year: int, month: int) -> io.BytesIO:
                 e.work_type_label,
                 float(e.hours),
                 e.note or "",
-            ]
+            ],
         )
     for row in ws.iter_rows(min_row=2, min_col=2, max_col=2):
         for cell in row:
@@ -89,7 +107,7 @@ def build_workbook(year: int, month: int) -> io.BytesIO:
     ws = wb.create_sheet("Absences")
     _write_header(
         ws,
-        ["Employee", "Type", "From", "To", "Working days", "Status", "Note"],
+        ["Employee", "Type", "From", "To", "Working days", "Of which this month", "Status", "Note"],
     )
     leaves = (
         LeaveRequest.query.join(LeaveRequest.user)
@@ -102,16 +120,21 @@ def build_workbook(year: int, month: int) -> io.BytesIO:
         .all()
     )
     for r in leaves:
-        ws.append(
+        _append(
+            ws,
             [
-                r.user.full_name,
+                _display_name(r.user),
                 r.leave_type_label,
                 r.start_date,
                 r.end_date,
                 r.working_days,
+                services.count_working_days(
+                    max(r.start_date, _first_day(year, month)),
+                    min(r.end_date, _last_day(year, month)),
+                ),
                 r.status_label,
                 r.note or "",
-            ]
+            ],
         )
     for row in ws.iter_rows(min_row=2, min_col=3, max_col=4):
         for cell in row:
