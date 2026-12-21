@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the ARM64 image to a Raspberry Pi (Docker only, no compose needed).
-# Usage: RPI_HOST=compo@192.168.0.216 ./deploy/rpi5/deploy.sh <image.tar> [timesheets.db]
+# Usage: RPI_HOST=user@raspberrypi.local ./deploy/rpi5/deploy.sh <image.tar> [timesheets.db]
 # The web UI is published on port 8005. Data lives in $REMOTE_DIR/data.
 #
 # The database on the Pi is never touched by a normal deploy. The optional
@@ -11,7 +11,7 @@
 # Every deploy first copies the current database to data/backups/timesheets-<time>.db
 # (the newest $KEEP_BACKUPS copies are kept, default 20).
 set -euo pipefail
-: "${RPI_HOST:?Set RPI_HOST, e.g. RPI_HOST=compo@192.168.0.216}"
+: "${RPI_HOST:?Set RPI_HOST, e.g. RPI_HOST=user@raspberrypi.local}"
 IMAGE_TAR="${1:?path to image tarball}"
 DB_FILE="${2:-}"
 REMOTE_DIR="${REMOTE_DIR:-/home/compo/biodrug-timesheets}"

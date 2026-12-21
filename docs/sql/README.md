@@ -24,7 +24,7 @@ sqlite3 -header -csv instance/timesheets.db < docs/sql/04_reports.sql > report.c
 Run it against the Pi's database (copy the file first, so the live database isn't touched):
 
 ```bash
-scp compo@192.168.0.216:/home/compo/biodrug-timesheets/data/timesheets.db /tmp/pi-copy.db
+scp user@raspberrypi.local:/home/compo/biodrug-timesheets/data/timesheets.db /tmp/pi-copy.db
 sqlite3 -header -column /tmp/pi-copy.db < docs/sql/00_overview.sql
 ```
 
