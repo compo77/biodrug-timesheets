@@ -121,9 +121,11 @@ def _entry_data(form: TimeEntryForm) -> TimeEntryData:
     )
 
 
-# Usual working day, prefilled on a new entry; the employee can change both.
+# Usual working day, prefilled on a new entry; the employee can change all three.
+# 08:30-17:00 with a 30 minute break gives 8 worked hours.
 DEFAULT_START_TIME = time(8, 30)
-DEFAULT_END_TIME = time(16, 30)
+DEFAULT_END_TIME = time(17, 0)
+DEFAULT_BREAK_MINUTES = 30
 
 
 @bp.route("/timesheet/new", methods=["GET", "POST"])
@@ -139,6 +141,7 @@ def entry_new():
         form.work_type.data = WorkType.OFFICE.value
         form.start_time.data = DEFAULT_START_TIME
         form.end_time.data = DEFAULT_END_TIME
+        form.break_minutes.data = DEFAULT_BREAK_MINUTES
     if form.validate_on_submit():
         try:
             entry = TimeEntry(user_id=current_user.id)
