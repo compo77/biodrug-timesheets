@@ -49,6 +49,13 @@ def create_admin(email: str, name: str, password: str):
     click.echo(f"Administrator {email} is ready.")
 
 
+def _next_working_day(day: date) -> date:
+    """`day` itself if it is a working day, otherwise the first working day after it."""
+    while services.count_working_days(day, day) == 0:
+        day += timedelta(days=1)
+    return day
+
+
 @click.command("seed-demo")
 @click.option("--employees", default=8, show_default=True, help="Number of demo employees.")
 @with_appcontext
@@ -92,10 +99,13 @@ def seed_demo(employees: int):
             )
     db.session.commit()
 
-    first = staff[0]
+    # Fixed offsets from today can land on a weekend or a public holiday, and a request
+    # without a working day is rejected, so each request starts on a working day.
+    vacation_start = _next_working_day(today + timedelta(days=14))
     services.create_leave_request(
-        first, LeaveType.VACATION, today + timedelta(days=14), today + timedelta(days=18), "Family vacation"
+        staff[0], LeaveType.VACATION, vacation_start, vacation_start + timedelta(days=4), "Family vacation"
     )
-    services.create_leave_request(staff[1], LeaveType.DOCTOR, today + timedelta(days=3), today + timedelta(days=3), None)
+    doctor_day = _next_working_day(today + timedelta(days=3))
+    services.create_leave_request(staff[1], LeaveType.DOCTOR, doctor_day, doctor_day, None)
     click.echo("Demo data created. Login password: password1234")
     click.echo("  admin@example.com / admin2@example.com / employee1@example.com ...")
