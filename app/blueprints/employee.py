@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -121,6 +121,11 @@ def _entry_data(form: TimeEntryForm) -> TimeEntryData:
     )
 
 
+# Usual working day, prefilled on a new entry; the employee can change both.
+DEFAULT_START_TIME = time(8, 30)
+DEFAULT_END_TIME = time(16, 30)
+
+
 @bp.route("/timesheet/new", methods=["GET", "POST"])
 @login_required
 def entry_new():
@@ -132,6 +137,8 @@ def entry_new():
         except ValueError:
             form.work_date.data = date.today()
         form.work_type.data = WorkType.OFFICE.value
+        form.start_time.data = DEFAULT_START_TIME
+        form.end_time.data = DEFAULT_END_TIME
     if form.validate_on_submit():
         try:
             entry = TimeEntry(user_id=current_user.id)
