@@ -1,4 +1,5 @@
 import io
+import re
 import zipfile
 from datetime import date, timedelta
 
@@ -45,11 +46,44 @@ def test_inactive_user_cannot_login(client, employee, app):
     assert "Wrong e-mail" in r.get_data(as_text=True)
 
 
-def test_new_entry_form_prefills_usual_working_hours(client, employee):
+def _input_value(html, name):
+    tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', html).group()
+    return re.search(r'value="([^"]*)"', tag).group(1)
+
+
+def test_new_entry_form_prefills_usual_working_day(client, employee):
     login(client, "emp@example.com")
     html = client.get("/timesheet/new").get_data(as_text=True)
-    assert 'name="start_time"' in html and 'value="08:30"' in html
-    assert 'name="end_time"' in html and 'value="16:30"' in html
+    assert _input_value(html, "start_time") == "08:30"
+    assert _input_value(html, "end_time") == "17:00"
+    assert _input_value(html, "break_minutes") == "30"
+
+
+def test_saving_the_prefilled_entry_records_eight_hours(client, employee):
+    login(client, "emp@example.com")
+    day = date.today() - timedelta(days=1)
+    html = client.get(f"/timesheet/new?date={day.isoformat()}").get_data(as_text=True)
+    data = _entry_form(
+        day,
+        start=_input_value(html, "start_time"),
+        end=_input_value(html, "end_time"),
+        brk=_input_value(html, "break_minutes"),
+    )
+    client.post("/timesheet/new", data=data, follow_redirects=True)
+    entry = TimeEntry.query.filter_by(work_date=day).one()
+    assert entry.hours == 8
+
+
+def test_admin_edit_form_keeps_saved_break(client, employee, admin):
+    login(client, "emp@example.com")
+    day = date.today() - timedelta(days=1)
+    client.post("/timesheet/new", data=_entry_form(day, start="09:00", end="15:00", brk="0"))
+    client.post("/auth/logout")
+    login(client, "admin@example.com")
+    entry = TimeEntry.query.filter_by(work_date=day).one()
+    html = client.get(f"/admin/entries/{entry.id}/edit").get_data(as_text=True)
+    assert _input_value(html, "break_minutes") == "0"
+    assert _input_value(html, "end_time") == "15:00"
 
 
 def test_employee_creates_retroactive_entry_and_sees_total(client, employee):
