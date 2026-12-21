@@ -45,6 +45,13 @@ def test_inactive_user_cannot_login(client, employee, app):
     assert "Wrong e-mail" in r.get_data(as_text=True)
 
 
+def test_new_entry_form_prefills_usual_working_hours(client, employee):
+    login(client, "emp@example.com")
+    html = client.get("/timesheet/new").get_data(as_text=True)
+    assert 'name="start_time"' in html and 'value="08:30"' in html
+    assert 'name="end_time"' in html and 'value="16:30"' in html
+
+
 def test_employee_creates_retroactive_entry_and_sees_total(client, employee):
     login(client, "emp@example.com")
     day = date.today() - timedelta(days=4)
